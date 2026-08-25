@@ -1,0 +1,40 @@
+name: Send daily words
+
+on:
+  schedule:
+    # 03:00 UTC = 09:00 Asia/Bishkek (UTC+6), круглый год без перехода на летнее время
+    - cron: "0 3 * * *"
+  workflow_dispatch: {}   # позволяет запустить вручную из вкладки Actions на GitHub — замена команды /now
+
+permissions:
+  contents: write   # нужно, чтобы workflow мог закоммитить обновлённый words_history.json
+
+jobs:
+  send-words:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate and send words
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+        run: python send_words.py
+
+      - name: Save updated word history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add words_history.json
+          git diff --staged --quiet || git commit -m "Update word history"
+          git push
